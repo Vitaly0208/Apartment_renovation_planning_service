@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import Avg, Count, F, Max, Min, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,7 +14,12 @@ from .forms import EstimateFilterForm, EstimateForm
 from .models import Estimate, Material, User
 
 
-class EstimateListView(DataMixin, ListView):
+class OwnedEstimateMixin(LoginRequiredMixin):
+    def get_queryset(self):
+        return super().get_queryset().filter(owner=self.request.user)
+
+
+class EstimateListView(OwnedEstimateMixin, DataMixin, ListView):
     model = Estimate
     template_name = "estimates/estimate_list.html"
     context_object_name = "estimates"
@@ -20,7 +27,7 @@ class EstimateListView(DataMixin, ListView):
 
     def get_queryset(self):
         self.filter_form = EstimateFilterForm(self.request.GET or None)
-        estimates = Estimate.objects.all()
+        estimates = super().get_queryset()
         if not self.filter_form.is_bound:
             return self._list_values(estimates.order_by("pk"))
         if not self.filter_form.is_valid():
@@ -40,8 +47,6 @@ class EstimateListView(DataMixin, ListView):
             estimates = estimates.filter(status=data["status"])
         if data["room"]:
             estimates = estimates.filter(room=data["room"])
-        if data["user"]:
-            estimates = estimates.filter(user=data["user"])
         if data["min_total"] is not None:
             estimates = estimates.filter(total__gte=data["min_total"])
         if data["max_total"] is not None:
@@ -59,7 +64,6 @@ class EstimateListView(DataMixin, ListView):
             "total": "total",
             "-total": "-total",
             "room": "room__name",
-            "user": "user__name",
         }
         estimates = estimates.order_by(sort_fields.get(data["sort"], "pk"), "pk")
         return self._list_values(estimates)
@@ -79,14 +83,14 @@ class EstimateListView(DataMixin, ListView):
         return context
 
 
-class EstimateDetailView(DataMixin, DetailView):
+class EstimateDetailView(OwnedEstimateMixin, DataMixin, DetailView):
     model = Estimate
     template_name = "estimates/estimate_detail.html"
     context_object_name = "estimate"
     pk_url_kwarg = "estimate_id"
 
     def get_queryset(self):
-        return Estimate.objects.select_related(
+        return super().get_queryset().select_related(
             "room", "user").prefetch_related("materials")
 
     def get_context_data(self, **kwargs):
@@ -95,7 +99,7 @@ class EstimateDetailView(DataMixin, DetailView):
             context, title=f"Смета №{self.object.pk}")
 
 
-class EstimateCreateView(DataMixin, CreateView):
+class EstimateCreateView(LoginRequiredMixin, DataMixin, CreateView):
     http_method_names = ["get", "post"]
     model = Estimate
     form_class = EstimateForm
@@ -108,13 +112,14 @@ class EstimateCreateView(DataMixin, CreateView):
                        kwargs={"estimate_id": self.object.pk})
 
     def form_valid(self, form):
+        form.instance.owner = self.request.user
         with transaction.atomic():
             response = super().form_valid(form)
         messages.success(self.request, "Смета создана.")
         return response
 
 
-class EstimateUpdateView(DataMixin, UpdateView):
+class EstimateUpdateView(OwnedEstimateMixin, DataMixin, UpdateView):
     http_method_names = ["get", "post"]
     model = Estimate
     form_class = EstimateForm
@@ -134,14 +139,17 @@ class EstimateUpdateView(DataMixin, UpdateView):
         return response
 
 
+@login_required
 @require_POST
 def estimate_cancel(request, estimate_id):
-    estimate = get_object_or_404(Estimate, pk=estimate_id)
+    estimate = get_object_or_404(Estimate, pk=estimate_id, owner=request.user)
     Estimate.objects.filter(pk=estimate.pk).update(status=Estimate.Status.CANCELLED)
     messages.success(request, "Смета отменена. Данные и состав материалов сохранены.")
     return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
 
 
+@login_required
+@permission_required("estimates.view_statistics", raise_exception=True)
 def statistics(request):
     stats = User.objects.annotate(
         user_name=F("name"), estimates_count=Count("estimates"),

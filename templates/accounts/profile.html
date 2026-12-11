@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Профиль</h1>
+{% if form %}
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="btn btn-primary" type="submit">Продолжить</button>
+</form>
+{% else %}
+<p>Ссылка недействительна или уже использована.</p>
+{% endif %}
+{% url 'accounts:password_change' as change_url %}<a href='{{ change_url }}'>Сменить пароль</a>
+{% endblock %}

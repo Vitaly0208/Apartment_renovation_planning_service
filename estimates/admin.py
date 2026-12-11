@@ -51,7 +51,7 @@ class EstimateAdmin(admin.ModelAdmin):
     autocomplete_fields = ("room", "user")
     filter_horizontal = ("materials",)
     readonly_fields = ("total",)
-    fields = ("room", "user", "estimate_date", "status", "materials",
+    fields = ("room", "user", "owner", "estimate_date", "status", "materials",
               "materials_cost", "works_cost", "total")
 
     def get_form(self, request, obj=None, **kwargs):

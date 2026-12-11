@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from rooms.models import Room
-from .models import Estimate, User
+from .models import Estimate
 
 
 class EstimateFilterForm(forms.Form):
@@ -14,8 +14,6 @@ class EstimateFilterForm(forms.Form):
     q = forms.CharField(required=False, max_length=200, label="Поиск")
     room = forms.ModelChoiceField(
         queryset=Room.objects.all(), required=False, label="Помещение")
-    user = forms.ModelChoiceField(
-        queryset=User.objects.all(), required=False, label="Заказчик")
     min_total = forms.DecimalField(
         required=False, min_value=0, max_digits=14, decimal_places=2,
         label="Стоимость от")
@@ -26,7 +24,6 @@ class EstimateFilterForm(forms.Form):
     sort = forms.ChoiceField(required=False, label="Сортировка", choices=[
         ("id", "По номеру"), ("total", "По стоимости"),
         ("-total", "Сначала дорогие"), ("room", "По помещению"),
-        ("user", "По заказчику"),
     ])
 
     def clean(self):

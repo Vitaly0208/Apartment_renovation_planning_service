@@ -42,7 +42,7 @@ class AdminTests(TestCase):
         cls.material = Material.objects.create(name="Краска", unit="л", price=10,
                                                coverage=5)
         cls.estimate = Estimate.objects.create(
-            room=cls.room, user=cls.user, total=30, materials_cost=10, works_cost=20,
+            room=cls.room, user=cls.user, owner=cls.admin, total=30, materials_cost=10, works_cost=20,
             status=Estimate.Status.ACTIVE, estimate_date=date(2026, 11, 22))
         cls.estimate.materials.add(cls.material)
 
@@ -108,8 +108,9 @@ class AdminTests(TestCase):
         self.assertEqual(self.estimate.total, 30)
 
     def test_status_date_pagination_and_statistics(self):
+        self.client.force_login(self.admin)
         for amount in range(7):
-            Estimate.objects.create(room=self.room, user=self.user, total=amount,
+            Estimate.objects.create(room=self.room, user=self.user, owner=self.admin, total=amount,
                                     works_cost=amount, status=Estimate.Status.ACTIVE,
                                     estimate_date=date(2026, 11, 22))
         response = self.client.get("/estimates/", {
@@ -151,7 +152,7 @@ class AdminTests(TestCase):
             obj = Estimate.objects.select_related("room", "user").get(pk=self.estimate.pk)
             self.assertEqual((obj.room.name, obj.user.name), ("Кухня", "Анна"))
         for _ in range(6):
-            Estimate.objects.create(room=self.room, user=self.user)
+            Estimate.objects.create(room=self.room, user=self.user, owner=self.admin)
         counts = []
         for page in (1, 2):
             with CaptureQueriesContext(connection) as queries:

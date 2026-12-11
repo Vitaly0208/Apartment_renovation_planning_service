@@ -6,6 +6,7 @@ from django.urls import path, include
 handler404 = "homepage.views.page_not_found"
 
 urlpatterns = [
+    path("accounts/", include("accounts.urls")),
     path("admin/", admin.site.urls),
     path("", include("homepage.urls")),
     path('rooms/', include('rooms.urls')),

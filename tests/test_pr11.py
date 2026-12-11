@@ -50,9 +50,13 @@ class FormTests(TestCase):
         cls.user = User.objects.create(name="Анна", phone="123", email="a@example.org")
         cls.material = Material.objects.create(name="Краска", unit="л", price=10,
                                                coverage=5)
-        cls.estimate = Estimate.objects.create(room=cls.room, user=cls.user,
+        cls.owner = get_user_model().objects.create_user("owner")
+        cls.estimate = Estimate.objects.create(room=cls.room, user=cls.user, owner=cls.owner,
                                                materials_cost=10, total=10)
         cls.estimate.materials.add(cls.material)
+
+    def setUp(self):
+        self.client.force_login(self.owner)
 
     def payload(self, **changes):
         data = {"room": self.room.pk, "user": self.user.pk,
@@ -140,6 +144,7 @@ class FormTests(TestCase):
 
     def test_csrf_for_all_mutations(self):
         client = Client(enforce_csrf_checks=True)
+        client.force_login(self.owner)
         urls = ("/estimates/create/", f"/estimates/{self.estimate.pk}/edit/",
                 f"/estimates/{self.estimate.pk}/cancel/", "/rooms/create/",
                 f"/rooms/{self.room.pk}/edit/")

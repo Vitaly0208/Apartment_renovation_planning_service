@@ -4,8 +4,19 @@
         <div class="navbar-nav">
             <a class="nav-link" href="{% url 'rooms:rooms_list' %}">Помещения</a>
             <a class="nav-link" href="{% url 'rooms:available' %}">Поиск</a>
-            <a class="nav-link" href="{% url 'estimates:estimates_list' %}">Сметы</a>
+            {% if user.is_authenticated %}
+            <a class="nav-link" href="{% url 'estimates:estimates_list' %}">Мои сметы</a>
+            {% if can_view_statistics %}
             <a class="nav-link" href="{% url 'estimates:statistics' %}">Статистика</a>
+            {% endif %}
+            <a class="nav-link" href="{% url 'accounts:profile' %}">Профиль</a>
+            <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}<button class="btn btn-link nav-link">Выйти</button>
+            </form>
+            {% else %}
+            <a class="nav-link" href="{% url 'accounts:login' %}">Войти</a>
+            <a class="nav-link" href="{% url 'accounts:signup' %}">Регистрация</a>
+            {% endif %}
         </div>
     </div>
 </nav>

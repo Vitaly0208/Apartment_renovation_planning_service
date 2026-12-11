@@ -1,3 +1,4 @@
+from django.conf import settings
 import math
 
 from django.core.validators import MinValueValidator
@@ -82,6 +83,8 @@ class Estimate(models.Model):
                              related_name="estimates")
     user = models.ForeignKey(User, verbose_name="Заказчик", on_delete=models.PROTECT,
                              related_name="estimates")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                              null=True, blank=True, related_name="owned_estimates")
     materials = models.ManyToManyField(Material, verbose_name="Материалы",
                                        blank=True,
                                        related_name="estimates")
@@ -97,6 +100,7 @@ class Estimate(models.Model):
         verbose_name = "Смета"
         verbose_name_plural = "Сметы"
         ordering = ["pk"]
+        permissions = [("view_statistics", "Может просматривать общую статистику смет")]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(

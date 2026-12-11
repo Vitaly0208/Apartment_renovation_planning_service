@@ -14,6 +14,7 @@ import pytest
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apartment_renovation.settings")
 django.setup()
 
+from django.contrib.auth import get_user_model
 from django.core.management import call_command, CommandError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
@@ -37,6 +38,7 @@ def orm_database():
 class ORMTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_superuser("owner")
         cls.room = Room.objects.create(name="Kitchen", length=5, width=4, height=3)
         cls.empty_room = Room.objects.create(name="Bath", length=2, width=2, height=3)
         cls.user = User.objects.create(name="Alice", phone="123", email="a@example.org")
@@ -44,9 +46,12 @@ class ORMTests(TestCase):
         cls.material = Material.objects.create(name="Paint", unit="l", price=10,
                                                coverage=5)
         for cost in range(0, 80, 10):
-            e = Estimate.objects.create(room=cls.room, user=cls.user,
+            e = Estimate.objects.create(room=cls.room, user=cls.user, owner=cls.owner,
                                         materials_cost=cost, total=cost)
             e.materials.add(cls.material)
+
+    def setUp(self):
+        self.client.force_login(self.owner)
 
     def test_crud_and_protected_relations(self):
         room = Room.objects.create(name="Test", length=1, width=2, height=3)
@@ -73,8 +78,8 @@ class ORMTests(TestCase):
         self.assertContains(response, "20")
         self.assertContains(response, "54")
         first = Estimate.objects.first()
-        # JOIN + prefetch материалов + счётчик контекстного процессора ПР10.
-        with self.assertNumQueries(3):
+        # Сессия, аккаунт, смета, материалы и счётчик помещений.
+        with self.assertNumQueries(5):
             response = self.client.get(f"/estimates/{first.pk}/")
         self.assertContains(response, "Alice")
         self.assertContains(response, "Kitchen")
@@ -112,7 +117,7 @@ class ORMTests(TestCase):
             response = self.client.get("/rooms/available/", params)
             self.assertEqual(response.status_code, 200)
             self.assertTrue(response.context["form"].errors)
-        for params in ({"room": "-1"}, {"user": "x"}, {"min_total": "NaN"},
+        for params in ({"room": "-1"}, {"min_total": "NaN"},
                        {"min_total": 20, "max_total": 10}, {"sort": "invalid"}):
             response = self.client.get("/estimates/", params)
             self.assertEqual(response.status_code, 200)

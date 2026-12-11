@@ -10,3 +10,7 @@ tmp/
 *.sqlite-journal
 media/
 output/pr11/transfer-manifest.json
+
+sent_emails/
+
+.django-secret

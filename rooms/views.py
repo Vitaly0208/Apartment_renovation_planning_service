@@ -90,7 +90,11 @@ class RoomDetailView(DataMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["estimates"] = self.object.estimates.select_related("user")
+        estimates = self.object.estimates.select_related("user")
+        user = self.request.user
+        context["estimates"] = (
+            estimates.filter(owner=user) if user.is_authenticated else estimates.none()
+        )
         return self.get_mixin_context(
             context, title=f"Помещение: {self.object.name}")
 

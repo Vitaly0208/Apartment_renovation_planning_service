@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Регистрация завершена</h1>
+<p>Теперь можно войти.</p>
+<a href="{% url 'accounts:login' %}">Вход</a>
+{% endblock %}
