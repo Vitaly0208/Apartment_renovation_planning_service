@@ -8,10 +8,12 @@
         <h1 class="card-title">{{ title }}</h1>
         <a class="btn btn-primary" href="{% url 'estimates:estimate_edit' estimate.pk %}">Редактировать смету</a>
         {% if estimate.status != 'CANCELLED' %}
+        {% if estimate.status != 'COMPLETED' and estimate.status != 'CANCELLED' %}
         <form method="post" action="{% url 'estimates:estimate_cancel' estimate.pk %}" class="my-3">
             {% csrf_token %}
             <button class="btn btn-outline-danger" type="submit">Отменить смету</button>
         </form>
+        {% endif %}
         {% endif %}
         {% if estimate.note %}<p>Примечание: {{ estimate.note|linebreaksbr }}</p>{% endif %}
         <p>Статус: {{ estimate.get_status_display }}.

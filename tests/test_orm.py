@@ -1,5 +1,4 @@
 """Интеграционные проверки ПР9 на отдельной тестовой базе Django."""
-import os
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -8,31 +7,15 @@ import json
 import sqlite3
 from contextlib import closing
 
-import django
-import pytest
-
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apartment_renovation.settings")
-django.setup()
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command, CommandError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
-from django.test.utils import setup_databases, teardown_databases
-from django.test.utils import setup_test_environment, teardown_test_environment
 
 from rooms.models import Room
 from estimates.models import Estimate, Material, User
-
-
-@pytest.fixture(scope="module", autouse=True)
-def orm_database():
-    setup_test_environment()
-    config = setup_databases(verbosity=0, interactive=False)
-    yield
-    teardown_databases(config, verbosity=0)
-    teardown_test_environment()
 
 
 class ORMTests(TestCase):

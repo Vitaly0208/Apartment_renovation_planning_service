@@ -1,40 +1,21 @@
 """ПР11: формы и реальные HTTP-запросы на отдельной базе и временном media."""
-import os
 from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import django
-import pytest
 from PIL import Image
-
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apartment_renovation.settings")
-django.setup()
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
-from django.test.utils import (
-    setup_databases, teardown_databases, setup_test_environment,
-    teardown_test_environment,
-)
 from django.urls import reverse
 from django.utils import timezone
 
 from estimates.forms import EstimateForm
 from estimates.models import Estimate, Material, User
 from rooms.models import Room
-
-
-@pytest.fixture(scope="module", autouse=True)
-def database():
-    setup_test_environment()
-    config = setup_databases(verbosity=0, interactive=False)
-    yield
-    teardown_databases(config, verbosity=0)
-    teardown_test_environment()
 
 
 def image_upload(name="room.png", color="white"):

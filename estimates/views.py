@@ -143,8 +143,13 @@ class EstimateUpdateView(OwnedEstimateMixin, DataMixin, UpdateView):
 @require_POST
 def estimate_cancel(request, estimate_id):
     estimate = get_object_or_404(Estimate, pk=estimate_id, owner=request.user)
-    Estimate.objects.filter(pk=estimate.pk).update(status=Estimate.Status.CANCELLED)
-    messages.success(request, "Смета отменена. Данные и состав материалов сохранены.")
+    updated = Estimate.objects.filter(pk=estimate.pk, owner=request.user).exclude(
+        status__in=(Estimate.Status.CANCELLED, Estimate.Status.COMPLETED),
+    ).update(status=Estimate.Status.CANCELLED)
+    if updated:
+        messages.success(request, "Смета отменена. Данные и материалы сохранены.")
+    else:
+        messages.info(request, "Статус сметы не изменён.")
     return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
 
 

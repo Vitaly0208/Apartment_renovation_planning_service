@@ -405,3 +405,11 @@ git diff --check завершились успешно. Все прежние п
 content_type__app_label="estimates" и codename="view_statistics".
 Просмотр и изменение сметы доступно только владельцу. Назначение группы
 открывает общую статистику и не обходит проверку владельца карточки.
+
+## ПР15: автоматизированное тестирование
+
+После установки requirements.txt запустите python -m pytest из корня проекта.
+Для отдельного приложения используйте python -m pytest estimates/tests.
+Для проверки отмены используйте python -m pytest estimates/tests/test_views.py -k cancel -x.
+Настройки pytest.ini и pytest-django создают тестовую базу независимо от рабочей.
+Общие данные для тестов находятся в корневом conftest.py.
