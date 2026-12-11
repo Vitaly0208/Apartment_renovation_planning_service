@@ -1,8 +1,8 @@
-﻿from django.urls import path
-from . import views
+from django.urls import path
+from .views import HomePageView
 
 app_name = "homepage"
 
 urlpatterns = [
-    path("", views.index, name="index"),
+    path("", HomePageView.as_view(), name="index"),
 ]

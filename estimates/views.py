@@ -1,58 +1,37 @@
-from django.core.paginator import Paginator
-from django.db.models import Avg, Count, F, Max, Min, Q, Sum
-from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.db import transaction
-from django.views.decorators.http import require_http_methods, require_POST
+from django.db.models import Avg, Count, F, Max, Min, Q, Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from rooms.models import Room
+from utils import DataMixin
 from .forms import EstimateFilterForm, EstimateForm
 from .models import Estimate, Material, User
 
 
-@require_http_methods(["GET", "POST"])
-def estimate_create(request):
-    form = EstimateForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            estimate = form.save()
-        messages.success(request, "Смета создана.")
-        return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
-    return render(request, "estimates/estimate_form.html", {"form": form})
+class EstimateListView(DataMixin, ListView):
+    model = Estimate
+    template_name = "estimates/estimate_list.html"
+    context_object_name = "estimates"
+    title_page = "Сметы"
 
+    def get_queryset(self):
+        self.filter_form = EstimateFilterForm(self.request.GET or None)
+        estimates = Estimate.objects.all()
+        if not self.filter_form.is_bound:
+            return self._list_values(estimates.order_by("pk"))
+        if not self.filter_form.is_valid():
+            return self._list_values(estimates.none())
 
-@require_http_methods(["GET", "POST"])
-def estimate_edit(request, estimate_id):
-    estimate = get_object_or_404(Estimate, pk=estimate_id)
-    form = EstimateForm(request.POST if request.method == "POST" else None,
-                        instance=estimate)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            form.save()
-        messages.success(request, "Смета обновлена.")
-        return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
-    return render(request, "estimates/estimate_form.html", {
-        "form": form, "estimate": estimate,
-    })
-
-
-@require_POST
-def estimate_cancel(request, estimate_id):
-    estimate = get_object_or_404(Estimate, pk=estimate_id)
-    Estimate.objects.filter(pk=estimate.pk).update(status=Estimate.Status.CANCELLED)
-    messages.success(request, "Смета отменена. Данные и состав материалов сохранены.")
-    return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
-
-
-def estimates_list(request):
-    form = EstimateFilterForm(request.GET)
-    estimates = Estimate.objects.all()
-    if form.is_valid():
-        data = form.cleaned_data
+        data = self.filter_form.cleaned_data
         if data["date"]:
             estimates = estimates.for_date(data["date"])
         status_methods = {
-            Estimate.Status.ACTIVE: "active", Estimate.Status.CANCELLED: "cancelled",
+            Estimate.Status.ACTIVE: "active",
+            Estimate.Status.CANCELLED: "cancelled",
             Estimate.Status.COMPLETED: "completed",
         }
         if data["status"] in status_methods:
@@ -74,27 +53,93 @@ def estimates_list(request):
                 Q(room__name__icontains=data["q"])
                 | Q(user__name__icontains=data["q"])
                 | Q(user__email__icontains=data["q"]))
-        sort = {"id": "pk", "total": "total", "-total": "-total",
-                "room": "room__name", "user": "user__name"}
-        estimates = estimates.order_by(sort.get(data["sort"], "pk"), "pk")
-    else:
-        estimates = estimates.none()
-    estimates = estimates.values(
-        "id", "materials_cost", "works_cost", "total", "status", "estimate_date",
-    ).annotate(room_name=F("room__name"), user_name=F("user__name"))
-    page_obj = Paginator(estimates, 5).get_page(request.GET.get("page"))
-    return render(request, "estimates/estimate_list.html", {
-        "estimates": page_obj, "page_obj": page_obj, "form": form,
-        "status_labels": dict(Estimate.Status.choices),
-    })
+
+        sort_fields = {
+            "id": "pk",
+            "total": "total",
+            "-total": "-total",
+            "room": "room__name",
+            "user": "user__name",
+        }
+        estimates = estimates.order_by(sort_fields.get(data["sort"], "pk"), "pk")
+        return self._list_values(estimates)
+
+    @staticmethod
+    def _list_values(queryset):
+        return queryset.values(
+            "id", "materials_cost", "works_cost", "total", "status",
+            "estimate_date",
+        ).annotate(room_name=F("room__name"), user_name=F("user__name"))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = self.filter_form
+        context["status_labels"] = dict(Estimate.Status.choices)
+        context["pagination_label"] = "Страницы смет"
+        return context
 
 
-def estimate_detail(request, estimate_id):
-    estimate = get_object_or_404(
-        Estimate.objects.select_related("room", "user").prefetch_related("materials"),
-        pk=estimate_id,
-    )
-    return render(request, "estimates/estimate_detail.html", {"estimate": estimate})
+class EstimateDetailView(DataMixin, DetailView):
+    model = Estimate
+    template_name = "estimates/estimate_detail.html"
+    context_object_name = "estimate"
+    pk_url_kwarg = "estimate_id"
+
+    def get_queryset(self):
+        return Estimate.objects.select_related(
+            "room", "user").prefetch_related("materials")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(
+            context, title=f"Смета №{self.object.pk}")
+
+
+class EstimateCreateView(DataMixin, CreateView):
+    http_method_names = ["get", "post"]
+    model = Estimate
+    form_class = EstimateForm
+    template_name = "estimates/estimate_form.html"
+    context_object_name = "estimate"
+    title_page = "Создание сметы"
+
+    def get_success_url(self):
+        return reverse("estimates:estimate_detail",
+                       kwargs={"estimate_id": self.object.pk})
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            response = super().form_valid(form)
+        messages.success(self.request, "Смета создана.")
+        return response
+
+
+class EstimateUpdateView(DataMixin, UpdateView):
+    http_method_names = ["get", "post"]
+    model = Estimate
+    form_class = EstimateForm
+    template_name = "estimates/estimate_form.html"
+    context_object_name = "estimate"
+    pk_url_kwarg = "estimate_id"
+    title_page = "Редактирование сметы"
+
+    def get_success_url(self):
+        return reverse("estimates:estimate_detail",
+                       kwargs={"estimate_id": self.object.pk})
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            response = super().form_valid(form)
+        messages.success(self.request, "Смета обновлена.")
+        return response
+
+
+@require_POST
+def estimate_cancel(request, estimate_id):
+    estimate = get_object_or_404(Estimate, pk=estimate_id)
+    Estimate.objects.filter(pk=estimate.pk).update(status=Estimate.Status.CANCELLED)
+    messages.success(request, "Смета отменена. Данные и состав материалов сохранены.")
+    return redirect("estimates:estimate_detail", estimate_id=estimate.pk)
 
 
 def statistics(request):

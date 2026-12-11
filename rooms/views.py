@@ -1,75 +1,124 @@
-from django.db.models import F
-from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
-from django.views.decorators.http import require_http_methods
+from django.db.models import F
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from utils import DataMixin
 from .forms import RoomForm, RoomSearchForm
 from .models import Room
 
 
-@require_http_methods(["GET", "POST"])
-def room_create(request):
-    return room_form(request)
+class RoomListView(DataMixin, ListView):
+    model = Room
+    template_name = "rooms/room_list.html"
+    context_object_name = "rooms"
+    title_page = "Помещения"
 
+    def get_queryset(self):
+        self.filter_form = RoomSearchForm(self.request.GET or None)
+        rooms = Room.objects.all()
+        if not self.filter_form.is_bound:
+            return rooms.order_by("name", "pk")
+        if not self.filter_form.is_valid():
+            return rooms.none()
 
-@require_http_methods(["GET", "POST"])
-def room_edit(request, room_id):
-    return room_form(request, get_object_or_404(Room, pk=room_id))
-
-
-def room_form(request, room=None):
-    form = RoomForm(request.POST if request.method == "POST" else None,
-                    request.FILES if request.method == "POST" else None,
-                    instance=room)
-    if request.method == "POST" and form.is_valid():
-        room = form.save()
-        messages.success(request, "Помещение сохранено.")
-        return redirect(room.get_absolute_url())
-    return render(request, "rooms/room_form.html", {"form": form, "room": room})
-
-
-def room_queryset(request):
-    form = RoomSearchForm(request.GET)
-    rooms = Room.objects.all()
-    if form.is_valid():
-        data = form.cleaned_data
+        data = self.filter_form.cleaned_data
         if data["q"]:
             rooms = rooms.filter(name__icontains=data["q"])
         if data["min_area"] is not None:
             rooms = rooms.alias(area=F("length") * F("width")).filter(
                 area__gte=data["min_area"])
         area = F("length") * F("width")
-        sorting = {"name": ("name", "pk"), "area": (area, "pk"),
-                   "-area": (area.desc(), "pk")}
-        rooms = rooms.order_by(*sorting.get(data["sort"], sorting["name"]))
-    else:
-        rooms = rooms.none()
-    return form, rooms
+        sorting = {
+            "name": ("name", "pk"),
+            "area": (area, "pk"),
+            "-area": (area.desc(), "pk"),
+        }
+        return rooms.order_by(*sorting.get(data["sort"], sorting["name"]))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = self.filter_form
+        context["pagination_label"] = "Страницы помещений"
+        return context
 
 
-def rooms_list(request):
-    form, rooms = room_queryset(request)
-    return render(request, "rooms/room_list.html", {"rooms": rooms, "form": form})
+class AvailableRoomsView(DataMixin, ListView):
+    model = Room
+    template_name = "rooms/available.html"
+    context_object_name = "rooms"
+    title_page = "Поиск помещений"
+
+    def get_queryset(self):
+        self.filter_form = RoomSearchForm(self.request.GET or None)
+        self.searched = bool(
+            self.request.GET.get("min_area") or self.request.GET.get("q"))
+        rooms = Room.objects.all()
+        if not self.searched:
+            return rooms.none()
+        if not self.filter_form.is_valid():
+            return rooms.none()
+
+        data = self.filter_form.cleaned_data
+        if data["q"]:
+            rooms = rooms.filter(name__icontains=data["q"])
+        if data["min_area"] is not None:
+            rooms = rooms.alias(area=F("length") * F("width")).filter(
+                area__gte=data["min_area"])
+        area = F("length") * F("width")
+        sorting = {
+            "name": ("name", "pk"),
+            "area": (area, "pk"),
+            "-area": (area.desc(), "pk"),
+        }
+        return rooms.order_by(*sorting.get(data["sort"], sorting["name"]))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = self.filter_form
+        context["searched"] = self.searched
+        context["pagination_label"] = "Страницы помещений"
+        return context
 
 
-def room_detail(request, room_id):
-    room = get_object_or_404(Room, pk=room_id)
-    return render(request, "rooms/room_detail.html", {
-        "room": room, "estimates": room.estimates.select_related("user"),
-    })
+class RoomDetailView(DataMixin, DetailView):
+    model = Room
+    template_name = "rooms/room_detail.html"
+    context_object_name = "room"
+    pk_url_kwarg = "room_id"
+    slug_url_kwarg = "slug"
+    slug_field = "slug"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["estimates"] = self.object.estimates.select_related("user")
+        return self.get_mixin_context(
+            context, title=f"Помещение: {self.object.name}")
 
 
-def available_rooms(request):
-    form, rooms = room_queryset(request)
-    if not request.GET:
-        rooms = rooms.none()
-    return render(request, "rooms/available.html", {
-        "rooms": rooms, "form": form, "searched": bool(request.GET),
-    })
+class RoomCreateView(DataMixin, CreateView):
+    http_method_names = ["get", "post"]
+    model = Room
+    form_class = RoomForm
+    template_name = "rooms/room_form.html"
+    context_object_name = "room"
+    title_page = "Создание помещения"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Помещение сохранено.")
+        return response
 
 
-def room_by_slug(request, slug):
-    room = get_object_or_404(Room, slug=slug)
-    return render(request, "rooms/room_detail.html", {
-        "room": room, "estimates": room.estimates.select_related("user"),
-    })
+class RoomUpdateView(DataMixin, UpdateView):
+    http_method_names = ["get", "post"]
+    model = Room
+    form_class = RoomForm
+    template_name = "rooms/room_form.html"
+    context_object_name = "room"
+    pk_url_kwarg = "room_id"
+    title_page = "Редактирование помещения"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Помещение сохранено.")
+        return response

@@ -1,29 +1,17 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Помещения – РемонтПлан{% endblock %}
+{% block title %}{{ title }} – РемонтПлан{% endblock %}
 
 {% block content %}
-<h1>Помещения</h1>
+<h1>{{ title }}</h1>
 <p><a class="btn btn-primary" href="{% url 'rooms:room_create' %}">Добавить помещение</a></p>
 <form method="get">{{ form.as_p }}<button type="submit">Найти</button></form>
-<p>Всего помещений: {{ rooms|length }}</p>
+<p>Всего помещений: {{ page_obj.paginator.count }}</p>
 
 {% for room in rooms %}
-    <article class="card room-card mb-3">
-        <div class="card-body">
-            <!-- Теперь используем room.name, room.floor_area -->
-            <h2 class="card-title">{{ room.name }}</h2>
-            <p class="card-text">
-                Площадь пола: {{ room.floor_area }} кв.м
-            </p>
-            <p class="card-text">
-                Площадь стен: {{ room.wall_area }} кв.м
-            </p>
-            <a href="{% url 'rooms:room_detail' room.id %}"
-               class="btn btn-primary">Подробнее</a>
-        </div>
-    </article>
+    {% include "rooms/includes/room_card.html" %}
 {% empty %}
     <p class="text-muted">Помещения не найдены.</p>
 {% endfor %}
+{% include "includes/pagination.html" %}
 {% endblock %}

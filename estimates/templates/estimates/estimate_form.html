@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{% if estimate %}Редактирование сметы{% else %}Новая смета{% endif %} — РемонтПлан{% endblock %}
+{% block title %}{{ title }} – РемонтПлан{% endblock %}
 {% block content %}
-<h1>{% if estimate %}Редактирование сметы №{{ estimate.pk }}{% else %}Новая смета{% endif %}</h1>
+<h1>{{ title }}</h1>
 <p>Итог рассчитывается как сумма стоимости материалов и работ.</p>
 <form method="post" novalidate>
     {% csrf_token %}

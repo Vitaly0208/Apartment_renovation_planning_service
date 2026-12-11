@@ -1,9 +1,9 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Поиск помещений – РемонтПлан{% endblock %}
+{% block title %}{{ title }} – РемонтПлан{% endblock %}
 
 {% block content %}
-<h1>Поиск помещений</h1>
+<h1>{{ title }}</h1>
 <form method="get">
     {{ form.as_p }}
     <button type="submit" class="btn btn-primary">Найти</button>
@@ -20,7 +20,8 @@
     </div>
 </article>
 {% empty %}
-    <p class="text-muted">Помещений с такой площадью не найдено.</p>
+    <p class="text-muted">Помещений с такими условиями не найдено.</p>
 {% endfor %}
+{% include "includes/pagination.html" %}
 {% endif %}
 {% endblock %}

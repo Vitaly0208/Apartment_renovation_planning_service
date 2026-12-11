@@ -1,14 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}
-    {% if estimate %}Смета №{{ estimate.id }} – РемонтПлан{% else %}Смета не найдена{% endif %}
-{% endblock %}
+{% block title %}{{ title }} – РемонтПлан{% endblock %}
 
 {% block content %}
-{% if estimate %}
 <div class="card">
     <div class="card-body">
-        <h1 class="card-title">Смета №{{ estimate.id }}</h1>
+        <h1 class="card-title">{{ title }}</h1>
         <a class="btn btn-primary" href="{% url 'estimates:estimate_edit' estimate.pk %}">Редактировать смету</a>
         {% if estimate.status != 'CANCELLED' %}
         <form method="post" action="{% url 'estimates:estimate_cancel' estimate.pk %}" class="my-3">
@@ -23,18 +20,13 @@
         <p class="card-text"><strong>Телефон:</strong> {{ estimate.user.phone }}</p>
         <p class="card-text"><strong>Email:</strong> {{ estimate.user.email }}</p>
         <p class="card-text"><strong>Помещение:</strong> {{ estimate.room.name }}</p>
-        <p class="card-text">
-            <strong>Размеры:</strong> {{ estimate.room.length }} × {{ estimate.room.width }} × {{ estimate.room.height }} м
-        </p>
+        <p class="card-text"><strong>Размеры:</strong> {{ estimate.room.length }} × {{ estimate.room.width }} × {{ estimate.room.height }} м</p>
         <p class="card-text"><strong>Стоимость материалов:</strong> {{ estimate.materials_cost }} руб.</p>
         <p class="card-text"><strong>Стоимость работ:</strong> {{ estimate.works_cost }} руб.</p>
-        <p>Материалы: {% for material in estimate.materials.all %}{{ material.name }}{% if not forloop.last %}, {% endif %}{% empty %}не указаны{% endfor %}</p><h4 class="text-success">Итого: {{ estimate.total }} руб.</h4>
+        <p>Материалы: {% for material in estimate.materials.all %}{{ material.name }}{% if not forloop.last %}, {% endif %}{% empty %}не указаны{% endfor %}</p>
+        <h4 class="text-success">Итого: {{ estimate.total }} руб.</h4>
     </div>
 </div>
-{% else %}
-    <h1 class="text-danger">Смета не найдена</h1>
-    <p>Смета с указанным идентификатором отсутствует.</p>
-{% endif %}
 <a href="{% url 'estimates:estimates_list' %}" class="btn btn-outline-secondary mt-3">
     ← к списку смет
 </a>

@@ -1,9 +1,12 @@
-from django.shortcuts import render
+from django.http import HttpResponse
+from django.views.generic import TemplateView
+
+from utils import DataMixin
 
 
-def index(request):
-    """Главная страница."""
-    return render(request, "homepage/index.html")
+class HomePageView(DataMixin, TemplateView):
+    template_name = "homepage/index.html"
+    title_page = "Главная"
 
 
 def page_not_found(request, exception):
@@ -13,5 +16,4 @@ def page_not_found(request, exception):
         "<p>Проверьте адрес или вернитесь на главную.</p>\n"
         "<a href=\"/\" class=\"btn btn-primary\">На главную</a>\n"
     )
-    from django.http import HttpResponse
     return HttpResponse(content, status=404)

@@ -1,9 +1,9 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Сметы – РемонтПлан{% endblock %}
+{% block title %}{{ title }} – РемонтПлан{% endblock %}
 
 {% block content %}
-<h1>Сметы</h1>
+<h1>{{ title }}</h1>
 <p><a class="btn btn-primary" href="{% url 'estimates:estimate_create' %}">Создать смету</a></p>
 <form method="get">{{ form.as_p }}<button type="submit">Применить</button></form>
 <p>Всего смет: {{ page_obj.paginator.count }}</p>
@@ -25,7 +25,7 @@
     </div>
 </article>
 {% empty %}
-    <p class="text-muted">Смет пока нет.</p>
+    <p class="text-muted">Смет не найдено.</p>
 {% endfor %}
 {% include "includes/pagination.html" %}
 {% endblock %}

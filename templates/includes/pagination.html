@@ -1,5 +1,5 @@
 {% if page_obj.has_other_pages %}
-<nav aria-label="Страницы смет">
+<nav aria-label="{{ pagination_label|default:'Страницы' }}">
     {% if page_obj.has_previous %}
     <a href="{% querystring page=1 %}">Первая</a>
     <a href="{% querystring page=page_obj.previous_page_number %}">Предыдущая</a>
